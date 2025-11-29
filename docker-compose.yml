@@ -1,0 +1,62 @@
+version: "3.8"
+
+services:
+  mysql-db:
+    image: mysql:8
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: Admin@123
+      MYSQL_DATABASE: orderdb
+    ports:
+      - "3307:3306"
+    networks:
+      - microservices-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    ports:
+      - "4000:4000"
+    environment:
+      DB_HOST: mysql-db
+      DB_USER: root
+      DB_PASS: Admin@123
+      DB_NAME: authdb
+      JWT_ACCESS_SECRET: your_secret_key_here
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - microservices-net
+    volumes:
+      - ./auth-service/src:/app/src
+
+  order-service:
+    build: ./order-service
+    container_name: order-service
+    ports:
+      - "4300:4300"
+    environment:
+      DB_HOST: mysql-db
+      DB_USER: root
+      DB_PASS: Admin@123
+      DB_NAME: ordersdb
+      JWT_ACCESS_SECRET: your_secret_key_here
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - microservices-net
+    volumes:
+      - ./order-service/src:/app/src
+
+networks:
+  microservices-net:
+    driver: bridge
